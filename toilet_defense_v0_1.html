@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TOILET DEFENSE v0.1</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #1a2436; font-family: system-ui, -apple-system, sans-serif; color: #fff;
+    }
+    #gameCanvas { width: 100%; height: 100%; display: block; }
+
+    /* Top Bar */
+    .top-bar {
+      position: fixed; top: 10px; left: 10px; right: 10px;
+      display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center;
+      pointer-events: none; z-index: 10;
+    }
+    .stats-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      background: rgba(15, 23, 42, 0.86); border: 2px solid rgba(255,255,255,0.16);
+      border-radius: 14px; padding: 8px 14px; font-weight: 800; font-size: 14px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.35); display: flex; align-items: center; gap: 6px;
+    }
+    .coins-pill { color: #facc15; border-color: rgba(250,204,21,0.45); }
+    .lives-pill { color: #f87171; border-color: rgba(248,113,113,0.45); }
+    .wave-pill { color: #60a5fa; border-color: rgba(96,165,250,0.45); }
+
+    .btn-row { display: flex; gap: 8px; pointer-events: auto; }
+    button {
+      border: none; border-radius: 14px; padding: 11px 16px; min-height: 46px;
+      font-weight: 800; font-size: 14px; cursor: pointer; color: #fff;
+      background: #2563eb; box-shadow: 0 4px 0 #1d4ed8; transition: transform 0.08s ease;
+      pointer-events: auto;
+    }
+    button:active { transform: translateY(2px); }
+    button.green { background: #16a34a; box-shadow: 0 4px 0 #15803d; }
+    button.amber { background: #d97706; box-shadow: 0 4px 0 #b45309; }
+    button.purple { background: #7c3aed; box-shadow: 0 4px 0 #6d28d9; }
+    button.red { background: #dc2626; box-shadow: 0 4px 0 #b91c1c; }
+    button.gray { background: #475569; box-shadow: 0 4px 0 #334155; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Banner / Boss Bar */
+    #banner {
+      position: fixed; top: 72px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.9); border: 2px solid #f59e0b; color: #fde68a;
+      padding: 8px 18px; border-radius: 999px; font-weight: 800; font-size: 14px;
+      z-index: 12; display: none; white-space: nowrap;
+    }
+    #bossBarWrap {
+      position: fixed; top: 114px; left: 50%; transform: translateX(-50%);
+      width: min(90vw, 420px); background: rgba(15, 23, 42, 0.92);
+      border: 2px solid #ef4444; border-radius: 14px; padding: 8px 12px;
+      z-index: 12; display: none;
+    }
+    #bossBarTitle { font-size: 13px; font-weight: 900; color: #fca5a5; margin-bottom: 5px; text-align: center; }
+    .hp-track { width: 100%; height: 12px; background: #334155; border-radius: 999px; overflow: hidden; }
+    .hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ef4444, #f97316); transition: width 0.1s linear; }
+
+    /* Lobby Action Prompt */
+    #zonePrompt {
+      position: fixed; bottom: 135px; left: 50%; transform: translateX(-50%);
+      z-index: 15; display: none;
+    }
+
+    /* Mobile Joystick */
+    #joyZone {
+      position: fixed; left: 18px; bottom: 18px; width: 122px; height: 122px;
+      border-radius: 50%; background: rgba(15, 23, 42, 0.55); border: 2px solid rgba(255,255,255,0.25);
+      z-index: 14; display: none;
+    }
+    #joyKnob {
+      position: absolute; left: 36px; top: 36px; width: 46px; height: 46px;
+      border-radius: 50%; background: rgba(96, 165, 250, 0.85); border: 2px solid #fff;
+    }
+
+    /* Match Bottom Unit Bar */
+    #matchBar {
+      position: fixed; bottom: 10px; left: 10px; right: 10px;
+      display: none; flex-direction: column; gap: 8px; z-index: 14; pointer-events: none;
+    }
+    #equippedRow {
+      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; pointer-events: auto;
+    }
+    .unit-slot {
+      min-width: 108px; background: rgba(15, 23, 42, 0.9); border: 2px solid #475569;
+      border-radius: 14px; padding: 8px; text-align: left; cursor: pointer; flex-shrink: 0;
+    }
+    .unit-slot.selected { border-color: #facc15; background: rgba(30, 41, 59, 0.98); }
+    .unit-slot .u-name { font-size: 12px; font-weight: 800; }
+    .unit-slot .u-cost { font-size: 12px; font-weight: 700; color: #facc15; margin-top: 2px; }
+    .unit-slot .u-rar { font-size: 10px; opacity: 0.85; }
+
+    /* Selected Placed Unit Inspector */
+    #unitInspector {
+      position: fixed; right: 12px; bottom: 112px; width: min(92vw, 270px);
+      background: rgba(15, 23, 42, 0.94); border: 2px solid #38bdf8;
+      border-radius: 16px; padding: 12px; z-index: 16; display: none;
+    }
+    .insp-title { font-weight: 900; font-size: 15px; margin-bottom: 6px; }
+    .insp-stats { font-size: 12px; line-height: 1.5; color: #cbd5e1; margin-bottom: 10px; }
+    .insp-actions { display: flex; gap: 8px; }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78);
+      display: none; align-items: center; justify-content: center; padding: 14px; z-index: 30;
+    }
+    .modal-card {
+      width: min(95vw, 520px); max-height: 86vh; overflow-y: auto;
+      background: #0f172a; border: 2px solid #334155; border-radius: 20px; padding: 18px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .modal-title { font-size: 18px; font-weight: 900; }
+    .inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 10px; }
+    .inv-card {
+      background: #1e293b; border: 2px solid #334155; border-radius: 14px; padding: 10px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .inv-card.equipped { border-color: #22c55e; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 800; color: #0f172a; width: fit-content;
+    }
+    .setting-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 10px 0; border-bottom: 1px solid #1e293b; font-size: 14px;
+    }
+    input[type="range"] { width: 130px; accent-color: #3b82f6; }
+
+    /* Floating Damage Numbers */
+    #dmgLayer { position: fixed; inset: 0; pointer-events: none; z-index: 13; overflow: hidden; }
+    .dmg-pop {
+      position: absolute; font-weight: 900; font-size: 14px; color: #fde047;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.85); transform: translate(-50%, -50%);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+  <div id="dmgLayer"></div>
+
+  <div class="top-bar">
+    <div class="stats-row">
+      <div class="pill coins-pill">🪙 <span id="uiCoins">0</span></div>
+      <div class="pill wave-pill" id="uiWaveWrap" style="display:none;">🌊 Волна <span id="uiWave">1</span>/20 • Врагов: <span id="uiEnemies">0</span></div>
+      <div class="pill lives-pill" id="uiLivesWrap" style="display:none;">❤️ <span id="uiLives">100</span></div>
+    </div>
+    <div class="btn-row" id="lobbyButtons">
+      <button class="green" id="btnPlayCity">▶ PLAY</button>
+      <button class="purple" id="btnOpenSummon">✨ SUMMON</button>
+      <button id="btnOpenUnits">🎒 UNITS</button>
+      <button class="gray" id="btnOpenSettings">⚙</button>
+    </div>
+    <div class="btn-row" id="matchButtons" style="display:none;">
+      <button class="amber" id="btnStartWave">⚔ ВОЛНА</button>
+      <button class="gray" id="btnMatchSettings">⚙</button>
+      <button class="red" id="btnLeaveMatch">ЛОББИ</button>
+    </div>
+  </div>
+
+  <div id="banner"></div>
+
+  <div id="bossBarWrap">
+    <div id="bossBarTitle">BOSS TOILET</div>
+    <div class="hp-track"><div class="hp-fill" id="bossHpFill"></div></div>
+  </div>
+
+  <div id="zonePrompt">
+    <button class="amber" id="btnZoneAction">Взаимодействовать</button>
+  </div>
+
+  <div id="joyZone"><div id="joyKnob"></div></div>
+
+  <div id="matchBar">
+    <div id="equippedRow"></div>
+  </div>
+
+  <div id="unitInspector">
+    <div class="insp-title" id="inspTitle">Unit</div>
+    <div class="insp-stats" id="inspStats"></div>
+    <div class="insp-actions">
+      <button class="green" id="btnUpgradeUnit" style="flex:1; min-height:40px; padding:8px;">Улучшить</button>
+      <button class="red" id="btnSellUnit" style="min-height:40px; padding:8px;">Продать</button>
+      <button class="gray" id="btnCloseInsp" style="min-height:40px; padding:8px;">✕</button>
+    </div>
+  </div>
+
+  <!-- SUMMON MODAL -->
+  <div class="modal-backdrop" id="summonModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div class="modal-title">✨ SUMMON (TOILET DEFENSE v0.1)</div>
+        <button class="gray" data-close="summonModal">✕</button>
+      </div>
+      <p style="margin:0 0 12px; font-size:13px; color:#cbd5e1;">
+        Пул юнитов v0.1: Common 55% • Rare 30% • Epic 12% • Mythic 3%
+      </p>
+      <div id="summonResult" style="min-height:92px; background:#1e293b; border-radius:14px; padding:12px; margin-bottom:14px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;">
+        <span style="color:#94a3b8; font-size:13px;">Нажмите Summon x1 для призыва юнита</span>
+      </div>
+      <button class="amber" id="btnSummonOne" style="width:100%; margin-bottom:14px;">Summon x1 (🪙 150)</button>
+      <div style="font-size:12px; font-weight:800; color:#94a3b8; margin-bottom:8px;">ДОСТУПНЫЕ ЮНИТЫ:</div>
+      <div class="inv-grid" id="summonPoolList"></div>
+    </div>
+  </div>
+
+  <!-- INVENTORY MODAL -->
+  <div class="modal-backdrop" id="unitsModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div class="modal-title">🎒 INVENTORY & TEAM (<span id="eqCount">0</span>/5)</div>
+        <button class="gray" data-close="unitsModal">✕</button>
+      </div>
+      <div id="invSelectedInfo" style="background:#1e293b; border-radius:12px; padding:10px; margin-bottom:12px; font-size:13px; color:#e2e8f0;">
+        Выберите юнита, чтобы посмотреть характеристики и экипировать.
+      </div>
+      <div class="inv-grid" id="inventoryGrid"></div>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div class="modal-title">⚙ SETTINGS</div>
+        <button class="gray" data-close="settingsModal">✕</button>
+      </div>
+      <div class="setting-row">
+        <span>Music Volume</span>
+        <input type="range" id="setMusic" min="0" max="1" step="0.05" />
+      </div>
+      <div class="setting-row">
+        <span>Sound Effects Volume</span>
+        <input type="range" id="setSfx" min="0" max="1" step="0.05" />
+      </div>
+      <div class="setting-row">
+        <span>Graphics Quality</span>
+        <input type="range" id="setQuality" min="1" max="3" step="1" />
+      </div>
+      <div class="setting-row">
+        <span>Camera Sensitivity</span>
+        <input type="range" id="setSens" min="0.4" max="2.5" step="0.1" />
+      </div>
+      <div class="setting-row">
+        <span>Show Damage Numbers</span>
+        <input type="checkbox" id="setDmgNum" style="width:22px; height:22px;" />
+      </div>
+      <div class="setting-row" style="border:none;">
+        <span>Hide Other Players' Effects</span>
+        <input type="checkbox" id="setHideEff" style="width:22px; height:22px;" />
+      </div>
+    </div>
+  </div>
+
+  <!-- END MATCH MODAL -->
+  <div class="modal-backdrop" id="endModal">
+    <div class="modal-card" style="text-align:center;">
+      <div class="modal-title" id="endTitle" style="font-size:24px; margin-bottom:10px;">VICTORY</div>
+      <p id="endSummary" style="color:#cbd5e1; font-size:14px; line-height:1.5; margin-bottom:16px;"></p>
+      <button class="green" id="btnReturnLobby" style="width:100%;">Вернуться в лобби</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js';
+
+    // ==================== CONFIG (VERSION 0.1) ====================
+    const CONFIG = {
+      saveKey: 'TOILET_DEFENSE_V0_1_SAVE',
+      startingCoins: 500,
+      summonCost: 150,
+      maxEquip: 5,
+      matchCoins: 450,
+      matchLives: 100,
+      totalWaves: 20,
+      intermission: 8,
+      rarities: {
+        Common: { name: 'Common', chance: 55, color: '#9ca3af' },
+        Rare:   { name: 'Rare',   chance: 30, color: '#3b82f6' },
+        Epic:   { name: 'Epic',   chance: 12, color: '#a855f7' },
+        Mythic: { name: 'Mythic', chance: 3,  color: '#f59e0b' },
+      },
+      units: {
+        CameraUnit: {
+          id: 'CameraUnit', name: 'Camera Unit', rarity: 'Common',
+          cost: 100, dmg: 15, range: 6.2, cd: 0.85, scale: 1.0,
+          bodyColor: 0x1e293b, headColor: 0x334155, accentColor: 0x38bdf8,
+          desc: 'Базовый юнит с камерой вместо головы.'
+        },
+        SpeakerUnit: {
+          id: 'SpeakerUnit', name: 'Speaker Unit', rarity: 'Rare',
+          cost: 175, dmg: 24, range: 6.8, cd: 1.0, scale: 1.05,
+          bodyColor: 0x111827, headColor: 0x1f2937, accentColor: 0x60a5fa,
+          desc: 'Акустический юнит со звуковыми волнами.'
+        },
+        LargeCameraUnit: {
+          id: 'LargeCameraUnit', name: 'Large Camera Unit', rarity: 'Epic',
+          cost: 320, dmg: 55, range: 8.5, cd: 1.45, scale: 1.35,
+          bodyColor: 0x0f172a, headColor: 0x1e293b, accentColor: 0xc084fc,
+          desc: 'Крупный камерный боец с дальним лучом.'
+        },
+        LargeSpeakerUnit: {
+          id: 'LargeSpeakerUnit', name: 'Large Speaker Unit', rarity: 'Epic',
+          cost: 450, dmg: 70, range: 7.8, cd: 1.35, scale: 1.42,
+          bodyColor: 0x18181b, headColor: 0x27272a, accentColor: 0xe879f9,
+          desc: 'Усиленный юнит с мощной звуковой волной.'
+        },
+        TitanSpeakerUnit: {
+          id: 'TitanSpeakerUnit', name: 'Titan Speaker Unit', rarity: 'Mythic',
+          cost: 950, dmg: 165, range: 10.2, cd: 1.6, scale: 1.9,
+          bodyColor: 0x09090b, headColor: 0x18181b, accentColor: 0xfbbf24,
+          desc: 'Гигантский титан стартового релиза.'
+        }
+      },
+      enemies: {
+        SmallToilet:   { id: 'SmallToilet',   name: 'Small Toilet',   hp: 45,   speed: 4.6, reward: 8,   dmg: 5,   scale: 0.72, color: 0xf8fafc, boss: false },
+        Toilet:        { id: 'Toilet',        name: 'Toilet',        hp: 85,   speed: 3.3, reward: 12,  dmg: 10,  scale: 1.0,  color: 0xffffff, boss: false },
+        LargeToilet:   { id: 'LargeToilet',   name: 'Large Toilet',   hp: 240,  speed: 2.1, reward: 25,  dmg: 20,  scale: 1.45, color: 0xe2e8f0, boss: false },
+        DJToilet:      { id: 'DJToilet',      name: 'DJ Toilet',      hp: 310,  speed: 2.8, reward: 35,  dmg: 25,  scale: 1.25, color: 0xa855f7, boss: false },
+        AssassinToilet:{ id: 'AssassinToilet',name: 'Assassin Toilet',hp: 110,  speed: 5.8, reward: 22,  dmg: 15,  scale: 0.95, color: 0xef4444, boss: false },
+        SpiderToilet:  { id: 'SpiderToilet',  name: 'Spider Toilet',  hp: 380,  speed: 3.1, reward: 40,  dmg: 25,  scale: 1.35, color: 0x334155, boss: false },
+        PoliceToilet:  { id: 'PoliceToilet',  name: 'Police Toilet',  hp: 430,  speed: 2.6, reward: 45,  dmg: 30,  scale: 1.28, color: 0x2563eb, boss: false },
+        GlassesToilet: { id: 'GlassesToilet', name: 'Glasses Toilet', hp: 195,  speed: 3.6, reward: 28,  dmg: 15,  scale: 1.05, color: 0x38bdf8, boss: false },
+        BossToilet:    { id: 'BossToilet',    name: 'Boss Toilet',    hp: 4800, speed: 1.8, reward: 350, dmg: 100, scale: 2.35, color: 0xdc2626, boss: true },
+      }
+    };
+
+    function getUnitStats(unitId, level) {
+      const base = CONFIG.units[unitId];
+      const mult = Math.pow(1.34, level - 1);
+      return {
+        dmg: Math.floor(base.dmg * mult),
+        range: +(base.range + (level - 1) * 0.45).toFixed(1),
+        cd: Math.max(0.35, +(base.cd * Math.pow(0.94, level - 1)).toFixed(2))
+      };
+    }
+    function getUpgradeCost(unitId, level) {
+      if (level >= 5) return null;
+      const base = CONFIG.units[unitId];
+      return Math.floor(base.cost * 0.75 * Math.pow(1.45, level - 1));
+    }
+
+    // ==================== SAVE DATA ====================
+    function defaultSave() {
+      const uid = 'uid_start_1';
+      return {
+        coins: CONFIG.startingCoins,
+        ownedUnits: [{ uid, unitId: 'CameraUnit' }],
+        equippedUids: [uid],
+        unlocked: { Lobby: true, Summon: true, Inventory: true, ToiletCity: true },
+        wins: 0,
+        settings: {
+          music: 0.5, sfx: 0.8, quality: 2, sens: 1.0, dmgNum: true, hideEff: false
+        }
+      };
+    }
+
+    function loadSave() {
+      try {
+        const raw = localStorage.getItem(CONFIG.saveKey);
+        if (!raw) return defaultSave();
+        const p = JSON.parse(raw);
+        const def = defaultSave();
+        const seen = new Set();
+        const owned = [];
+        for (const item of (p.ownedUnits || [])) {
+          if (item && CONFIG.units[item.unitId] && item.uid && !seen.has(item.uid)) {
+            seen.add(item.uid);
+            owned.push({ uid: item.uid, unitId: item.unitId });
+          }
+        }
+        if (!owned.length) return def;
+        const eq = [];
+        for (const u of (p.equippedUids || [])) {
+          if (seen.has(u) && !eq.includes(u) && eq.length < CONFIG.maxEquip) eq.push(u);
+        }
+        if (!eq.length) eq.push(owned[0].uid);
+        return {
+          coins: typeof p.coins === 'number' && p.coins >= 0 ? Math.floor(p.coins) : def.coins,
+          ownedUnits: owned,
+          equippedUids: eq,
+          unlocked: def.unlocked,
+          wins: typeof p.wins === 'number' ? Math.max(0, Math.floor(p.wins)) : 0,
+          settings: { ...def.settings, ...(p.settings || {}) }
+        };
+      } catch {
+        return defaultSave();
+      }
+    }
+
+    let saveData = loadSave();
+    function persistSave() {
+      try { localStorage.setItem(CONFIG.saveKey, JSON.stringify(saveData)); } catch {}
+    }
+
+    // ==================== WEB AUDIO SFX & BGM ====================
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTone(freq, dur = 0.12, type = 'sine', gainVal = 0.12) {
+      if (saveData.settings.sfx <= 0.01) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      g.gain.setValueAtTime(gainVal * saveData.settings.sfx, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + dur);
+    }
+
+    let bgmTimer = null;
+    let bgmStep = 0;
+    function startBgm(mode) {
+      stopBgm();
+      if (saveData.settings.music <= 0.01) return;
+      const lobbyNotes = [261.6, 329.6, 392.0, 329.6];
+      const matchNotes = [196.0, 246.9, 293.7, 220.0];
+      const notes = mode === 'match' ? matchNotes : lobbyNotes;
+      bgmTimer = setInterval(() => {
+        if (saveData.settings.music <= 0.01) return;
+        ensureAudio();
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = notes[bgmStep % notes.length];
+        const vol = 0.035 * saveData.settings.music;
+        g.gain.setValueAtTime(vol, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.0008, audioCtx.currentTime + 0.35);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.36);
+        bgmStep++;
+      }, 420);
+    }
+    function stopBgm() { if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; } }
+
+    // ==================== THREE.JS SCENE SETUP ====================
+    const canvas = document.getElementById('gameCanvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, saveData.settings.quality));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x60a5fa);
+    scene.fog = new THREE.Fog(0x93c5fd, 35, 95);
+
+    const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.2, 160);
+
+    const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x3f6212, 0.95);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+    dirLight.position.set(18, 28, 16);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    dirLight.shadow.camera.near = 5;
+    dirLight.shadow.camera.far = 75;
+    const d = 28;
+    dirLight.shadow.camera.left = -d; dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d; dirLight.shadow.camera.bottom = -d;
+    scene.add(dirLight);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ==================== 3D MODEL BUILDERS ====================
+    function makeBox(w, h, d, color, cast = true, recv = true) {
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.75 })
+      );
+      m.castShadow = cast; m.receiveShadow = recv;
+      return m;
+    }
+
+    function createUnitModel(unitId) {
+      const cfg = CONFIG.units[unitId];
+      const g = new THREE.Group();
+      const s = cfg.scale;
+
+      const legL = makeBox(0.28 * s, 0.75 * s, 0.28 * s, cfg.bodyColor);
+      legL.position.set(-0.22 * s, 0.375 * s, 0);
+      const legR = makeBox(0.28 * s, 0.75 * s, 0.28 * s, cfg.bodyColor);
+      legR.position.set(0.22 * s, 0.375 * s, 0);
+
+      const torso = makeBox(0.85 * s, 1.05 * s, 0.45 * s, cfg.bodyColor);
+      torso.position.set(0, 1.25 * s, 0);
+
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 2.05 * s, 0);
+
+      if (unitId.includes('Camera')) {
+        const camBox = makeBox(0.75 * s, 0.65 * s, 0.75 * s, cfg.headColor);
+        const lens = makeBox(0.32 * s, 0.32 * s, 0.28 * s, 0x09090b);
+        lens.position.set(0, 0, 0.45 * s);
+        const glow = makeBox(0.2 * s, 0.2 * s, 0.08 * s, cfg.accentColor, false, false);
+        glow.position.set(0, 0, 0.6 * s);
+        headGroup.add(camBox, lens, glow);
+      } else {
+        const spkBox = makeBox(0.78 * s, 0.9 * s, 0.65 * s, cfg.headColor);
+        const cone = makeBox(0.46 * s, 0.46 * s, 0.14 * s, 0x09090b);
+        cone.position.set(0, 0.12 * s, 0.36 * s);
+        const cone2 = makeBox(0.36 * s, 0.36 * s, 0.14 * s, cfg.accentColor, false, false);
+        cone2.position.set(0, -0.22 * s, 0.36 * s);
+        headGroup.add(spkBox, cone, cone2);
+      }
+
+      const armL = makeBox(0.24 * s, 0.8 * s, 0.24 * s, cfg.bodyColor);
+      armL.position.set(-0.58 * s, 1.25 * s, 0);
+      const armR = makeBox(0.24 * s, 0.8 * s, 0.24 * s, cfg.bodyColor);
+      armR.position.set(0.58 * s, 1.25 * s, 0);
+
+      g.add(legL, legR, torso, headGroup, armL, armR);
+      g.userData = { headGroup, armL, armR, legL, legR };
+      return g;
+    }
+
+    function createEnemyModel(enemyId) {
+      const cfg = CONFIG.enemies[enemyId];
+      const g = new THREE.Group();
+      const s = cfg.scale;
+
+      const tank = makeBox(0.95 * s, 0.85 * s, 1.05 * s, cfg.color);
+      tank.position.set(0, 0.45 * s, 0);
+      const back = makeBox(0.88 * s, 0.85 * s, 0.32 * s, cfg.color);
+      back.position.set(0, 0.95 * s, -0.34 * s);
+      const rim = makeBox(1.02 * s, 0.16 * s, 1.12 * s, 0x94a3b8);
+      rim.position.set(0, 0.88 * s, 0);
+
+      const head = makeBox(0.62 * s, 0.62 * s, 0.62 * s, 0xfbbf24);
+      head.position.set(0, 1.2 * s, 0.06 * s);
+      const eyeL = makeBox(0.12 * s, 0.12 * s, 0.08 * s, 0x111827, false, false);
+      eyeL.position.set(-0.15 * s, 1.24 * s, 0.38 * s);
+      const eyeR = makeBox(0.12 * s, 0.12 * s, 0.08 * s, 0x111827, false, false);
+      eyeR.position.set(0.15 * s, 1.24 * s, 0.38 * s);
+
+      g.add(tank, back, rim, head, eyeL, eyeR);
+
+      if (enemyId === 'SpiderToilet') {
+        for (let i = -1; i <= 1; i++) {
+          const legA = makeBox(1.3 * s, 0.12 * s, 0.12 * s, 0x1e293b);
+          legA.position.set(0, 0.25 * s, i * 0.36 * s);
+          legA.rotation.z = 0.25;
+          g.add(legA);
+        }
+      } else if (enemyId === 'PoliceToilet') {
+        const siren = makeBox(0.36 * s, 0.18 * s, 0.36 * s, 0xef4444, false, false);
+        siren.position.set(0, 1.58 * s, 0.06 * s);
+        g.add(siren);
+      } else if (enemyId === 'GlassesToilet') {
+        const gl = makeBox(0.58 * s, 0.16 * s, 0.1 * s, 0x0284c7, false, false);
+        gl.position.set(0, 1.25 * s, 0.39 * s);
+        g.add(gl);
+      } else if (enemyId === 'DJToilet') {
+        const deck = makeBox(1.1 * s, 0.22 * s, 0.5 * s, 0xec4899, false, false);
+        deck.position.set(0, 0.95 * s, 0.55 * s);
+        g.add(deck);
+      }
+
+      return g;
+    }
+
+    // ==================== WORLD BUILDERS (LOBBY & TOILET CITY) ====================
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    const lobbyZones = [];
+    let playerMesh = null;
+    let playerPos = new THREE.Vector3(0, 0, 10);
+    let camYaw = 0;
+    let camPitch = 0.58;
+    let camDist = 18;
+
+    let waypoints = [];
+    let roadSegments = [];
+    let buildings = [];
+
+    function clearWorld() {
+      while (worldGroup.children.length > 0) worldGroup.remove(worldGroup.children[0]);
+      lobbyZones.length = 0;
+      waypoints = [];
+      roadSegments = [];
+      buildings = [];
+    }
+
+    function addTree(x, z) {
+      const trunk = makeBox(0.5, 1.6, 0.5, 0x78350f);
+      trunk.position.set(x, 0.8, z);
+      const crown = makeBox(2.2, 2.2, 2.2, 0x22c55e);
+      crown.position.set(x, 2.5, z);
+      worldGroup.add(trunk, crown);
+    }
+
+    function buildLobby() {
+      clearWorld();
+      const ground = makeBox(44, 1, 44, 0x4ade80, false, true);
+      ground.position.set(0, -0.5, 0);
+      worldGroup.add(ground);
+
+      // Central plaza
+      const plaza = makeBox(12, 0.15, 12, 0xe2e8f0, false, true);
+      plaza.position.set(0, 0.07, 0);
+      const fountain = makeBox(3.2, 1.1, 3.2, 0x38bdf8);
+      fountain.position.set(0, 0.55, 0);
+      worldGroup.add(plaza, fountain);
+
+      // Paths
+      const pathNS = makeBox(3.4, 0.12, 26, 0xcbd5e1, false, true);
+      pathNS.position.set(0, 0.06, 0);
+      const pathEW = makeBox(28, 0.12, 3.4, 0xcbd5e1, false, true);
+      pathEW.position.set(0, 0.06, -4);
+      worldGroup.add(pathNS, pathEW);
+
+      // Zones
+      const defs = [
+        { id: 'summon', label: 'SUMMON', x: -10, z: -4, color: 0xa855f7 },
+        { id: 'inventory', label: 'INVENTORY', x: 10, z: -4, color: 0x2563eb },
+        { id: 'units', label: 'UNITS INFO', x: -10, z: 8, color: 0x0ea5e9 },
+        { id: 'play', label: 'PLAY CITY', x: 0, z: -13, color: 0x16a34a },
+        { id: 'info', label: 'INFO BOARD', x: 10, z: 8, color: 0xf59e0b },
+      ];
+
+      for (const zDef of defs) {
+        const pad = makeBox(4.4, 0.2, 4.4, zDef.color);
+        pad.position.set(zDef.x, 0.1, zDef.z);
+        const beacon = makeBox(0.6, 2.4, 0.6, zDef.color);
+        beacon.position.set(zDef.x, 1.3, zDef.z - 1.5);
+        worldGroup.add(pad, beacon);
+        lobbyZones.push({ ...zDef, pos: new THREE.Vector3(zDef.x, 0, zDef.z), radius: 3.4 });
+      }
+
+      // Buildings & trees
+      const b1 = makeBox(6, 6, 5, 0x94a3b8); b1.position.set(-16, 3, -14);
+      const b2 = makeBox(6, 7.5, 5, 0x64748b); b2.position.set(16, 3.75, -14);
+      worldGroup.add(b1, b2);
+      buildings.push(b1, b2);
+
+      addTree(-15, 3); addTree(15, 3); addTree(-6, -15); addTree(6, -15);
+
+      playerMesh = createUnitModel('CameraUnit');
+      playerPos.set(0, 0, 10);
+      playerMesh.position.copy(playerPos);
+      worldGroup.add(playerMesh);
+
+      camYaw = 0; camPitch = 0.55; camDist = 17;
+    }
+
+    function buildToiletCity() {
+      clearWorld();
+      const ground = makeBox(48, 1, 48, 0x65a30d, false, true);
+      ground.position.set(0, -0.5, 0);
+      worldGroup.add(ground);
+
+      const pts = [
+        new THREE.Vector3(-18, 0.1, -12),
+        new THREE.Vector3(-6, 0.1, -12),
+        new THREE.Vector3(-6, 0.1, 6),
+        new THREE.Vector3(8, 0.1, 6),
+        new THREE.Vector3(8, 0.1, -8),
+        new THREE.Vector3(19, 0.1, -8),
+      ];
+      waypoints = pts;
+
+      const roadWidth = 3.8;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const dx = b.x - a.x, dz = b.z - a.z;
+        const len = Math.hypot(dx, dz) + roadWidth * 0.5;
+        const seg = makeBox(
+          Math.abs(dx) > Math.abs(dz) ? len : roadWidth,
+          0.18,
+          Math.abs(dz) >= Math.abs(dx) ? len : roadWidth,
+          0x334155, false, true
+        );
+        seg.position.set((a.x + b.x) * 0.5, 0.08, (a.z + b.z) * 0.5);
+        worldGroup.add(seg);
+        roadSegments.push(seg);
+      }
+
+      // Spawn & Base markers
+      const spawnMarker = makeBox(3.2, 0.4, 3.2, 0xef4444);
+      spawnMarker.position.set(pts[0].x, 0.2, pts[0].z);
+      const baseMarker = makeBox(3.6, 1.4, 3.6, 0x3b82f6);
+      baseMarker.position.set(pts[pts.length - 1].x, 0.7, pts[pts.length - 1].z);
+      worldGroup.add(spawnMarker, baseMarker);
+
+      // City buildings (forbidden placement)
+      const cityB = [
+        { x: -14, y: 3.5, z: -2, w: 6, h: 7, d: 6, c: 0x64748b },
+        { x: 1, y: 4, z: -3, w: 6, h: 8, d: 6, c: 0x475569 },
+        { x: 15, y: 3.2, z: 4, w: 6.5, h: 6.4, d: 6.5, c: 0x64748b },
+        { x: -13, y: 3, z: 13, w: 7, h: 6, d: 6, c: 0x94a3b8 },
+      ];
+      for (const cb of cityB) {
+        const mesh = makeBox(cb.w, cb.h, cb.d, cb.c);
+        mesh.position.set(cb.x, cb.y, cb.z);
+        worldGroup.add(mesh);
+        buildings.push(mesh);
+      }
+
+      addTree(-1, 13); addTree(14, -15); addTree(-18, 6);
+
+      camYaw = 0; camPitch = 0.88; camDist = 28;
+    }
+
+    // ==================== GAME STATE ====================
+    let mode = 'lobby'; // 'lobby' | 'match'
+    let matchState = null;
+    let placedUnits = [];
+    let activeEnemies = [];
+    let projectiles = [];
+    let selectedEquipUid = saveData.equippedUids[0] || null;
+    let ghostUnit = null;
+    let rangeRing = null;
+    let selectedPlacedUnit = null;
+    let activeEffectsCount = 0;
+
+    function createRangeRing(radius, color = 0x38bdf8) {
+      if (rangeRing) worldGroup.remove(rangeRing);
+      const geo = new THREE.RingGeometry(Math.max(0.2, radius - 0.12), radius, 40);
+      const mat = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.55 });
+      rangeRing = new THREE.Mesh(geo, mat);
+      rangeRing.rotation.x = -Math.PI / 2;
+      rangeRing.position.y = 0.16;
+      worldGroup.add(rangeRing);
+      return rangeRing;
+    }
+
+    function clearRangeRing() {
+      if (rangeRing) { worldGroup.remove(rangeRing); rangeRing = null; }
+    }
+
+    function showBanner(text, ms = 2200) {
+      const el = document.getElementById('banner');
+      el.textContent = text;
+      el.style.display = 'block';
+      clearTimeout(showBanner._t);
+      showBanner._t = setTimeout(() => { el.style.display = 'none'; }, ms);
+    }
+
+    function syncTopHud() {
+      document.getElementById('uiCoins').textContent = saveData.coins;
+      const inMatch = mode === 'match' && matchState;
+      document.getElementById('lobbyButtons').style.display = inMatch ? 'none' : 'flex';
+      document.getElementById('matchButtons').style.display = inMatch ? 'flex' : 'none';
+      document.getElementById('uiWaveWrap').style.display = inMatch ? 'flex' : 'none';
+      document.getElementById('uiLivesWrap').style.display = inMatch ? 'flex' : 'none';
+      document.getElementById('matchBar').style.display = inMatch ? 'flex' : 'none';
+      document.getElementById('joyZone').style.display = (!inMatch && isTouchDevice) ? 'block' : 'none';
+
+      if (inMatch) {
+        document.getElementById('uiWave').textContent = matchState.wave;
+        document.getElementById('uiEnemies').textContent = activeEnemies.length + matchState.spawnQueue.length;
+        document.getElementById('uiLives').textContent = Math.max(0, matchState.lives);
+        const btnWave = document.getElementById('btnStartWave');
+        btnWave.disabled = matchState.waveActive || matchState.wave >= CONFIG.totalWaves;
+        btnWave.textContent = matchState.waveActive ? 'ИДЁТ ВОЛНА' : `⚔ ВОЛНА ${matchState.wave}`;
+      }
+      persistSave();
+    }
+
+    // ==================== SUMMON & INVENTORY ====================
+    function rollSummon() {
+      if (saveData.coins < CONFIG.summonCost) {
+        showBanner('Недостаточно Coins для Summon x1!');
+        playTone(180, 0.2, 'sawtooth', 0.12);
+        return;
+      }
+      saveData.coins -= CONFIG.summonCost;
+      const r = Math.random() * 100;
+      let rarity = 'Common';
+      if (r < CONFIG.rarities.Mythic.chance) rarity = 'Mythic';
+      else if (r < CONFIG.rarities.Mythic.chance + CONFIG.rarities.Epic.chance) rarity = 'Epic';
+      else if (r < CONFIG.rarities.Mythic.chance + CONFIG.rarities.Epic.chance + CONFIG.rarities.Rare.chance) rarity = 'Rare';
+
+      const pool = Object.values(CONFIG.units).filter(u => u.rarity === rarity);
+      const picked = pool[Math.floor(Math.random() * pool.length)] || CONFIG.units.CameraUnit;
+      const uid = 'uid_' + Date.now() + '_' + Math.floor(Math.random() * 9999);
+      saveData.ownedUnits.push({ uid, unitId: picked.id });
+      persistSave();
+      syncTopHud();
+
+      const rarInfo = CONFIG.rarities[rarity];
+      playTone(rarity === 'Mythic' ? 784 : rarity === 'Epic' ? 587 : 440, 0.25, 'triangle', 0.18);
+
+      const resBox = document.getElementById('summonResult');
+      resBox.innerHTML = `
+        <span class="badge" style="background:${rarInfo.color};">${rarity}</span>
+        <div style="font-size:18px; font-weight:900; margin-top:6px;">${picked.name}</div>
+        <div style="font-size:12px; color:#cbd5e1; margin-top:2px;">Добавлен в Inventory!</div>
+      `;
+    }
+
+    function renderSummonPool() {
+      const grid = document.getElementById('summonPoolList');
+      grid.innerHTML = '';
+      for (const u of Object.values(CONFIG.units)) {
+        const rar = CONFIG.rarities[u.rarity];
+        const card = document.createElement('div');
+        card.className = 'inv-card';
+        card.innerHTML = `
+          <span class="badge" style="background:${rar.color};">${u.rarity}</span>
+          <div style="font-weight:800; font-size:13px;">${u.name}</div>
+          <div style="font-size:11px; color:#94a3b8;">DMG ${u.dmg} • RNG ${u.range}</div>
+        `;
+        grid.appendChild(card);
+      }
+    }
+
+    let inspectedInventoryUid = null;
+    function renderInventory() {
+      const grid = document.getElementById('inventoryGrid');
+      document.getElementById('eqCount').textContent = saveData.equippedUids.length;
+      grid.innerHTML = '';
+
+      for (const inst of saveData.ownedUnits) {
+        const u = CONFIG.units[inst.unitId];
+        const rar = CONFIG.rarities[u.rarity];
+        const isEq = saveData.equippedUids.includes(inst.uid);
+        const card = document.createElement('div');
+        card.className = 'inv-card' + (isEq ? ' equipped' : '');
+        card.innerHTML = `
+          <span class="badge" style="background:${rar.color};">${u.rarity}</span>
+          <div style="font-weight:800; font-size:13px;">${u.name}</div>
+          <div style="font-size:11px; color:#cbd5e1;">Cost: 🪙 ${u.cost} • DMG: ${u.dmg}</div>
+          <button class="${isEq ? 'red' : 'green'}" style="min-height:36px; padding:6px; font-size:12px;">
+            ${isEq ? 'Снять' : 'Экипировать'}
+          </button>
+        `;
+        card.querySelector('button').addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (isEq) {
+            if (saveData.equippedUids.length <= 1) {
+              showBanner('Нужен минимум 1 юнит в команде!');
+              return;
+            }
+            saveData.equippedUids = saveData.equippedUids.filter(id => id !== inst.uid);
+          } else {
+            if (saveData.equippedUids.length >= CONFIG.maxEquip) {
+              showBanner('Максимум 5 слотов команды!');
+              return;
+            }
+            saveData.equippedUids.push(inst.uid);
+          }
+          if (!saveData.equippedUids.includes(selectedEquipUid)) {
+            selectedEquipUid = saveData.equippedUids[0] || null;
+          }
+          persistSave();
+          renderInventory();
+          renderEquippedBar();
+        });
+        card.addEventListener('click', () => {
+          inspectedInventoryUid = inst.uid;
+          document.getElementById('invSelectedInfo').innerHTML =
+            `<b>${u.name}</b> (${u.rarity}) — ${u.desc}<br>Урон: ${u.dmg} | Дальность: ${u.range} | Перезарядка: ${u.cd}s | Стоимость: 🪙 ${u.cost}`;
+        });
+        grid.appendChild(card);
+      }
+    }
+
+    function renderEquippedBar() {
+      const row = document.getElementById('equippedRow');
+      row.innerHTML = '';
+      for (const uid of saveData.equippedUids) {
+        const inst = saveData.ownedUnits.find(x => x.uid === uid);
+        if (!inst) continue;
+        const u = CONFIG.units[inst.unitId];
+        const rar = CONFIG.rarities[u.rarity];
+        const slot = document.createElement('div');
+        slot.className = 'unit-slot' + (selectedEquipUid === uid ? ' selected' : '');
+        slot.innerHTML = `
+          <div class="u-rar" style="color:${rar.color};">${u.rarity}</div>
+          <div class="u-name">${u.name}</div>
+          <div class="u-cost">🪙 ${u.cost}</div>
+        `;
+        slot.addEventListener('click', () => {
+          selectedEquipUid = uid;
+          closeInspector();
+          const st = getUnitStats(u.id, 1);
+          createRangeRing(st.range, 0x38bdf8);
+          renderEquippedBar();
+        });
+        row.appendChild(slot);
+      }
+    }
+
+    // ==================== WAVES & ENEMIES (20 WAVES) ====================
+    function buildWaveQueue(waveNum) {
+      const queue = [];
+      const count = 5 + waveNum * 2;
+      const hpMult = 1 + (waveNum - 1) * 0.22;
+
+      for (let i = 0; i < count; i++) {
+        let eid = 'Toilet';
+        if (waveNum === 1) eid = i % 2 === 0 ? 'SmallToilet' : 'Toilet';
+        else if (waveNum <= 3) eid = i % 3 === 0 ? 'LargeToilet' : 'Toilet';
+        else if (waveNum <= 6) eid = ['Toilet', 'LargeToilet', 'AssassinToilet', 'GlassesToilet'][i % 4];
+        else if (waveNum <= 12) eid = ['LargeToilet', 'DJToilet', 'AssassinToilet', 'SpiderToilet', 'PoliceToilet'][i % 5];
+        else eid = ['DJToilet', 'SpiderToilet', 'PoliceToilet', 'LargeToilet', 'GlassesToilet'][i % 5];
+
+        const base = CONFIG.enemies[eid];
+        queue.push({
+          enemyId: eid,
+          name: base.name,
+          hp: Math.floor(base.hp * hpMult),
+          maxHp: Math.floor(base.hp * hpMult),
+          speed: base.speed,
+          reward: base.reward,
+          dmg: base.dmg,
+          scale: base.scale,
+          boss: false
+        });
+      }
+
+      if (waveNum === CONFIG.totalWaves) {
+        const b = CONFIG.enemies.BossToilet;
+        queue.push({
+          enemyId: 'BossToilet',
+          name: b.name,
+          hp: b.hp,
+          maxHp: b.hp,
+          speed: b.speed,
+          reward: b.reward,
+          dmg: b.dmg,
+          scale: b.scale,
+          boss: true
+        });
+      }
+      return queue;
+    }
+
+    function startWave() {
+      if (mode !== 'match' || !matchState || matchState.waveActive) return;
+      matchState.waveActive = true;
+      matchState.spawnQueue = buildWaveQueue(matchState.wave);
+      matchState.spawnTimer = 0.4;
+      playTone(330, 0.18, 'triangle', 0.14);
+      if (matchState.wave === CONFIG.totalWaves) {
+        showBanner('⚠ ВНИМАНИЕ: ФИНАЛЬНЫЙ БОСС ВОЛНЫ 20!', 3200);
+      } else {
+        showBanner(`Волна ${matchState.wave} началась!`, 1600);
+      }
+      syncTopHud();
+    }
+
+    function spawnEnemy(spec) {
+      const mesh = createEnemyModel(spec.enemyId);
+      mesh.position.copy(waypoints[0]);
+      worldGroup.add(mesh);
+      activeEnemies.push({
+        ...spec,
+        mesh,
+        wpIndex: 1,
+        animPhase: Math.random() * Math.PI * 2
+      });
+      if (spec.boss) {
+        document.getElementById('bossBarWrap').style.display = 'block';
+        document.getElementById('bossBarTitle').textContent = `👑 ${spec.name} (${spec.hp}/${spec.maxHp})`;
+        document.getElementById('bossHpFill').style.width = '100%';
+      }
+    }
+
+    // ==================== MATCH LIFECYCLE ====================
+    function enterMatch() {
+      mode = 'match';
+      buildToiletCity();
+      placedUnits = [];
+      activeEnemies = [];
+      projectiles = [];
+      selectedPlacedUnit = null;
+      closeInspector();
+
+      matchState = {
+        wave: 1,
+        lives: CONFIG.matchLives,
+        waveActive: false,
+        spawnQueue: [],
+        spawnTimer: 0,
+        intermissionTimer: CONFIG.intermission,
+        earnedCoins: 0
+      };
+
+      // Give match starting pool in temporary match bank while preserving persistent profile
+      matchState.matchCoins = CONFIG.matchCoins;
+      if (!selectedEquipUid || !saveData.equippedUids.includes(selectedEquipUid)) {
+        selectedEquipUid = saveData.equippedUids[0] || null;
+      }
+
+      renderEquippedBar();
+      syncTopHud();
+      startBgm('match');
+      showBanner('TOILET CITY: Нажмите на карту для размещения юнита!', 2600);
+    }
+
+    function returnToLobby() {
+      document.getElementById('endModal').style.display = 'none';
+      closeInspector();
+      clearRangeRing();
+      if (ghostUnit) { worldGroup.remove(ghostUnit); ghostUnit = null; }
+      matchState = null;
+      placedUnits = [];
+      activeEnemies = [];
+      projectiles = [];
+      document.getElementById('bossBarWrap').style.display = 'none';
+      mode = 'lobby';
+      buildLobby();
+      syncTopHud();
+      startBgm('lobby');
+    }
+
+    function endMatch(victory) {
+      if (!matchState) return;
+      const wavesCleared = victory ? CONFIG.totalWaves : Math.max(0, matchState.wave - 1);
+      let bonus = 0;
+      if (victory) {
+        bonus = 300;
+        saveData.wins += 1;
+        playTone(659, 0.35, 'triangle', 0.2);
+      } else {
+        playTone(160, 0.35, 'sawtooth', 0.16);
+      }
+      saveData.coins += bonus;
+      persistSave();
+      syncTopHud();
+
+      document.getElementById('endTitle').textContent = victory ? '🏆 VICTORY!' : '💀 DEFEAT';
+      document.getElementById('endSummary').innerHTML =
+        `Пройдено волн: <b>${wavesCleared} / ${CONFIG.totalWaves}</b><br>` +
+        `Заработано за матч: <b>🪙 ${matchState.earnedCoins}</b><br>` +
+        `Бонус за исход: <b>🪙 ${bonus}</b>`;
+      document.getElementById('endModal').style.display = 'flex';
+    }
+
+    // ==================== PLACEMENT & INSPECTOR ====================
+    function isPlacementValid(pos) {
+      if (Math.abs(pos.x) > 21 || Math.abs(pos.z) > 21) return false;
+      for (const wp of waypoints) {
+        if (Math.hypot(pos.x - wp.x, pos.z - wp.z) < 2.3) return false;
+      }
+      // Check distance to road segments
+      for (let i = 0; i < waypoints.length - 1; i++) {
+        const a = waypoints[i], b = waypoints[i + 1];
+        const minX = Math.min(a.x, b.x) - 2.35, maxX = Math.max(a.x, b.x) + 2.35;
+        const minZ = Math.min(a.z, b.z) - 2.35, maxZ = Math.max(a.z, b.z) + 2.35;
+        if (pos.x >= minX && pos.x <= maxX && pos.z >= minZ && pos.z <= maxZ) return false;
+      }
+      for (const b of buildings) {
+        const box = new THREE.Box3().setFromObject(b);
+        box.expandByScalar(1.1);
+        if (pos.x >= box.min.x && pos.x <= box.max.x && pos.z >= box.min.z && pos.z <= box.max.z) return false;
+      }
+      for (const u of placedUnits) {
+        if (Math.hypot(pos.x - u.mesh.position.x, pos.z - u.mesh.position.z) < 1.55) return false;
+      }
+      return true;
+    }
+
+    function tryPlaceUnitAt(worldPt) {
+      if (!matchState || !selectedEquipUid) return;
+      const inst = saveData.ownedUnits.find(x => x.uid === selectedEquipUid);
+      if (!inst) return;
+      const uCfg = CONFIG.units[inst.unitId];
+      const pos = new THREE.Vector3(worldPt.x, 0, worldPt.z);
+
+      if (!isPlacementValid(pos)) {
+        showBanner('Нельзя разместить здесь (дорога, здание или другой юнит)');
+        playTone(190, 0.14, 'square', 0.1);
+        return;
+      }
+      if (matchState.matchCoins < uCfg.cost) {
+        showBanner('Недостаточно Coins в матче для размещения!');
+        playTone(190, 0.14, 'square', 0.1);
+        return;
+      }
+
+      matchState.matchCoins -= uCfg.cost;
+      const mesh = createUnitModel(uCfg.id);
+      mesh.position.copy(pos);
+      worldGroup.add(mesh);
+
+      placedUnits.push({
+        unitId: uCfg.id,
+        name: uCfg.name,
+        level: 1,
+        cdTimer: 0,
+        mesh
+      });
+
+      playTone(520, 0.14, 'sine', 0.14);
+      document.getElementById('uiCoins').textContent = matchState.matchCoins;
+      showBanner(`${uCfg.name} размещён!`, 1100);
+    }
+
+    function openInspector(unitObj) {
+      selectedPlacedUnit = unitObj;
+      const stats = getUnitStats(unitObj.unitId, unitObj.level);
+      const upCost = getUpgradeCost(unitObj.unitId, unitObj.level);
+      createRangeRing(stats.range, 0x22c55e);
+      rangeRing.position.set(unitObj.mesh.position.x, 0.16, unitObj.mesh.position.z);
+
+      document.getElementById('inspTitle').textContent = `${unitObj.name} (Lv.${unitObj.level}/5)`;
+      document.getElementById('inspStats').innerHTML =
+        `Урон: <b>${stats.dmg}</b> • Дальность: <b>${stats.range}</b> • КД: <b>${stats.cd}s</b><br>` +
+        `Улучшение: <b>${upCost ? '🪙 ' + upCost : 'MAX'}</b>`;
+
+      const btnUp = document.getElementById('btnUpgradeUnit');
+      btnUp.disabled = !upCost || !matchState || matchState.matchCoins < upCost;
+      btnUp.textContent = upCost ? `Улучшить (🪙 ${upCost})` : 'MAX LVL';
+      document.getElementById('unitInspector').style.display = 'block';
+    }
+
+    function closeInspector() {
+      selectedPlacedUnit = null;
+      document.getElementById('unitInspector').style.display = 'none';
+      clearRangeRing();
+    }
+
+    document.getElementById('btnUpgradeUnit').addEventListener('click', () => {
+      if (!selectedPlacedUnit || !matchState) return;
+      const cost = getUpgradeCost(selectedPlacedUnit.unitId, selectedPlacedUnit.level);
+      if (!cost || matchState.matchCoins < cost) return;
+      matchState.matchCoins -= cost;
+      selectedPlacedUnit.level += 1;
+      const sc = 1 + (selectedPlacedUnit.level - 1) * 0.08;
+      selectedPlacedUnit.mesh.scale.setScalar(sc);
+      playTone(660, 0.18, 'triangle', 0.16);
+      document.getElementById('uiCoins').textContent = matchState.matchCoins;
+      openInspector(selectedPlacedUnit);
+    });
+
+    document.getElementById('btnSellUnit').addEventListener('click', () => {
+      if (!selectedPlacedUnit || !matchState) return;
+      const baseCost = CONFIG.units[selectedPlacedUnit.unitId].cost;
+      const refund = Math.floor(baseCost * 0.6 * selectedPlacedUnit.level);
+      matchState.matchCoins += refund;
+      worldGroup.remove(selectedPlacedUnit.mesh);
+      placedUnits = placedUnits.filter(u => u !== selectedPlacedUnit);
+      document.getElementById('uiCoins').textContent = matchState.matchCoins;
+      closeInspector();
+    });
+
+    document.getElementById('btnCloseInsp').addEventListener('click', closeInspector);
+
+    // ==================== COMBAT & DAMAGE NUMBERS ====================
+    function spawnDamagePopup(worldPos, amount) {
+      if (!saveData.settings.dmgNum) return;
+      const v = worldPos.clone().add(new THREE.Vector3(0, 1.8, 0)).project(camera);
+      if (v.z > 1) return;
+      const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+      const div = document.createElement('div');
+      div.className = 'dmg-pop';
+      div.textContent = `-${amount}`;
+      div.style.left = x + 'px';
+      div.style.top = y + 'px';
+      document.getElementById('dmgLayer').appendChild(div);
+      setTimeout(() => div.remove(), 520);
+    }
+
+    function spawnProjectile(fromPos, targetEnemy, dmg) {
+      if (saveData.settings.hideEff || activeEffectsCount > 28) return;
+      activeEffectsCount++;
+      const orb = makeBox(0.32, 0.32, 0.32, 0xfacc15, false, false);
+      orb.position.copy(fromPos).add(new THREE.Vector3(0, 1.5, 0));
+      worldGroup.add(orb);
+      projectiles.push({ orb, target: targetEnemy, dmg, life: 0.35 });
+    }
+
+    function updateCombat(dt) {
+      if (!matchState) return;
+
+      // Spawning queue
+      if (matchState.waveActive) {
+        if (matchState.spawnQueue.length > 0) {
+          matchState.spawnTimer -= dt;
+          if (matchState.spawnTimer <= 0) {
+            const nextSpec = matchState.spawnQueue.shift();
+            spawnEnemy(nextSpec);
+            matchState.spawnTimer = nextSpec.boss ? 1.5 : Math.max(0.55, 1.25 - matchState.wave * 0.03);
+          }
+        } else if (activeEnemies.length === 0) {
+          matchState.waveActive = false;
+          const waveBonus = 50 + matchState.wave * 15;
+          matchState.matchCoins += waveBonus;
+          matchState.earnedCoins += waveBonus;
+          playTone(587, 0.2, 'sine', 0.14);
+
+          if (matchState.wave >= CONFIG.totalWaves) {
+            endMatch(true);
+            return;
+          }
+          matchState.wave += 1;
+          showBanner(`Волна пройдена! +${waveBonus} Coins`, 2200);
+        }
+      }
+
+      // Move enemies
+      for (let i = activeEnemies.length - 1; i >= 0; i--) {
+        const en = activeEnemies[i];
+        en.animPhase += dt * en.speed * 2.2;
+        en.mesh.position.y = Math.abs(Math.sin(en.animPhase)) * 0.22;
+
+        const targetWp = waypoints[en.wpIndex];
+        if (!targetWp) {
+          matchState.lives -= en.dmg;
+          worldGroup.remove(en.mesh);
+          activeEnemies.splice(i, 1);
+          playTone(140, 0.22, 'sawtooth', 0.16);
+          if (matchState.lives <= 0) {
+            matchState.lives = 0;
+            endMatch(false);
+            return;
+          }
+          continue;
+        }
+
+        const dir = new THREE.Vector3().subVectors(targetWp, en.mesh.position);
+        dir.y = 0;
+        const dist = dir.length();
+        if (dist < 0.25) {
+          en.wpIndex += 1;
+        } else {
+          dir.normalize();
+          en.mesh.position.addScaledVector(dir, en.speed * dt);
+          en.mesh.lookAt(targetWp.x, en.mesh.position.y, targetWp.z);
+        }
+
+        if (en.boss) {
+          const pct = Math.max(0, (en.hp / en.maxHp) * 100);
+          document.getElementById('bossHpFill').style.width = pct + '%';
+          document.getElementById('bossBarTitle').textContent = `👑 ${en.name} (${Math.max(0, en.hp)}/${en.maxHp})`;
+        }
+      }
+
+      // Units attack
+      for (const u of placedUnits) {
+        u.cdTimer -= dt;
+        const stats = getUnitStats(u.unitId, u.level);
+
+        // Pick furthest along path within range
+        let bestEnemy = null;
+        let bestScore = -1;
+        for (const en of activeEnemies) {
+          const d = Math.hypot(en.mesh.position.x - u.mesh.position.x, en.mesh.position.z - u.mesh.position.z);
+          if (d <= stats.range) {
+            const score = en.wpIndex * 100 - d * 0.1;
+            if (score > bestScore) { bestScore = score; bestEnemy = en; }
+          }
+        }
+
+        if (bestEnemy) {
+          u.mesh.lookAt(bestEnemy.mesh.position.x, u.mesh.position.y, bestEnemy.mesh.position.z);
+          if (u.cdTimer <= 0) {
+            u.cdTimer = stats.cd;
+            spawnProjectile(u.mesh.position, bestEnemy, stats.dmg);
+            bestEnemy.hp -= stats.dmg;
+            spawnDamagePopup(bestEnemy.mesh.position, stats.dmg);
+            playTone(u.unitId.includes('Speaker') ? 260 : 540, 0.07, 'square', 0.06);
+
+            if (bestEnemy.hp <= 0) {
+              matchState.matchCoins += bestEnemy.reward;
+              matchState.earnedCoins += bestEnemy.reward;
+              if (bestEnemy.boss) document.getElementById('bossBarWrap').style.display = 'none';
+              worldGroup.remove(bestEnemy.mesh);
+              const idx = activeEnemies.indexOf(bestEnemy);
+              if (idx !== -1) activeEnemies.splice(idx, 1);
+            }
+          }
+        }
+      }
+
+      // Projectiles
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.life -= dt;
+        if (p.target && p.target.mesh) {
+          p.orb.position.lerp(p.target.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)), Math.min(1, dt * 16));
+        }
+        if (p.life <= 0) {
+          worldGroup.remove(p.orb);
+          projectiles.splice(i, 1);
+          activeEffectsCount = Math.max(0, activeEffectsCount - 1);
+        }
+      }
+
+      document.getElementById('uiCoins').textContent = matchState.matchCoins;
+      document.getElementById('uiWave').textContent = matchState.wave;
+      document.getElementById('uiEnemies').textContent = activeEnemies.length + matchState.spawnQueue.length;
+      document.getElementById('uiLives').textContent = Math.max(0, matchState.lives);
+    }
+
+    // ==================== CONTROLS (KEYBOARD + TOUCH + RAYCAST) ====================
+    const keys = {};
+    window.addEventListener('keydown', e => { keys[e.code] = true; });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+    const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    let joyVec = { x: 0, y: 0 };
+    const joyZone = document.getElementById('joyZone');
+    const joyKnob = document.getElementById('joyKnob');
+    let joyTouchId = null;
+
+    joyZone.addEventListener('touchstart', e => {
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+    }, { passive: false });
+
+    joyZone.addEventListener('touchmove', e => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) {
+          const rect = joyZone.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          let dx = (t.clientX - cx) / 42;
+          let dy = (t.clientY - cy) / 42;
+          const len = Math.hypot(dx, dy);
+          if (len > 1) { dx /= len; dy /= len; }
+          joyVec.x = dx; joyVec.y = dy;
+          joyKnob.style.transform = `translate(${dx * 34}px, ${dy * 34}px)`;
+        }
+      }
+    }, { passive: false });
+
+    function resetJoy(e) {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) {
+          joyTouchId = null; joyVec = { x: 0, y: 0 };
+          joyKnob.style.transform = 'translate(0,0)';
+        }
+      }
+    }
+    joyZone.addEventListener('touchend', resetJoy);
+    joyZone.addEventListener('touchcancel', resetJoy);
+
+    // Camera drag & tap raycast
+    const raycaster = new THREE.Raycaster();
+    const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    let pointerDownPos = null;
+    let lastDragPos = null;
+
+    canvas.addEventListener('pointerdown', e => {
+      if (e.target.closest('#joyZone')) return;
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+      lastDragPos = { x: e.clientX, y: e.clientY };
+    });
+
+    canvas.addEventListener('pointermove', e => {
+      if (!lastDragPos) return;
+      const dx = e.clientX - lastDragPos.x;
+      const dy = e.clientY - lastDragPos.y;
+      lastDragPos = { x: e.clientX, y: e.clientY };
+      camYaw -= dx * 0.006 * saveData.settings.sens;
+      camPitch = Math.max(0.25, Math.min(1.32, camPitch + dy * 0.005 * saveData.settings.sens));
+    });
+
+    canvas.addEventListener('pointerup', e => {
+      if (!pointerDownPos) return;
+      const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      pointerDownPos = null;
+      lastDragPos = null;
+      if (moveDist > 10) return; // Was a camera drag
+
+      if (mode === 'match') {
+        const ndc = new THREE.Vector2(
+          (e.clientX / window.innerWidth) * 2 - 1,
+          -(e.clientY / window.innerHeight) * 2 + 1
+        );
+        raycaster.setFromCamera(ndc, camera);
+
+        // Check if tapped an existing placed unit
+        const unitMeshes = placedUnits.map(u => u.mesh);
+        const hits = raycaster.intersectObjects(unitMeshes, true);
+        if (hits.length > 0) {
+          const hitObj = hits[0].object;
+          const found = placedUnits.find(u => u.mesh === hitObj || u.mesh.children.includes(hitObj) || hitObj.parent === u.mesh);
+          if (found) { openInspector(found); return; }
+        }
+
+        closeInspector();
+        const pt = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(groundPlane, pt)) {
+          tryPlaceUnitAt(pt);
+        }
+      }
+    });
+
+    // ==================== MODALS & BUTTON WIRING ====================
+    function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+    document.querySelectorAll('[data-close]').forEach(btn => {
+      btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close')));
+    });
+
+    document.getElementById('btnPlayCity').addEventListener('click', enterMatch);
+    document.getElementById('btnOpenSummon').addEventListener('click', () => { renderSummonPool(); openModal('summonModal'); });
+    document.getElementById('btnSummonOne').addEventListener('click', rollSummon);
+    document.getElementById('btnOpenUnits').addEventListener('click', () => { renderInventory(); openModal('unitsModal'); });
+    document.getElementById('btnOpenSettings').addEventListener('click', () => { syncSettingsInputs(); openModal('settingsModal'); });
+    document.getElementById('btnMatchSettings').addEventListener('click', () => { syncSettingsInputs(); openModal('settingsModal'); });
+    document.getElementById('btnStartWave').addEventListener('click', startWave);
+    document.getElementById('btnLeaveMatch').addEventListener('click', returnToLobby);
+    document.getElementById('btnReturnLobby').addEventListener('click', returnToLobby);
+
+    // Lobby Zone Action Button
+    let currentNearbyZone = null;
+    document.getElementById('btnZoneAction').addEventListener('click', () => {
+      if (!currentNearbyZone) return;
+      if (currentNearbyZone.id === 'summon') { renderSummonPool(); openModal('summonModal'); }
+      else if (currentNearbyZone.id === 'inventory') { renderInventory(); openModal('unitsModal'); }
+      else if (currentNearbyZone.id === 'play') { enterMatch(); }
+      else if (currentNearbyZone.id === 'units') {
+        showBanner('5 юнитов: Camera, Speaker, Large Camera, Large Speaker, Titan Speaker', 2800);
+      } else if (currentNearbyZone.id === 'info') {
+        showBanner(`Побед: ${saveData.wins} • Прогресс сохраняется автоматически`, 2600);
+      }
+    });
+
+    function syncSettingsInputs() {
+      const s = saveData.settings;
+      document.getElementById('setMusic').value = s.music;
+      document.getElementById('setSfx').value = s.sfx;
+      document.getElementById('setQuality').value = s.quality;
+      document.getElementById('setSens').value = s.sens;
+      document.getElementById('setDmgNum').checked = s.dmgNum;
+      document.getElementById('setHideEff').checked = s.hideEff;
+    }
+
+    ['setMusic','setSfx','setQuality','setSens','setDmgNum','setHideEff'].forEach(id => {
+      document.getElementById(id).addEventListener('input', e => {
+        const s = saveData.settings;
+        if (id === 'setMusic') { s.music = +e.target.value; startBgm(mode); }
+        if (id === 'setSfx') s.sfx = +e.target.value;
+        if (id === 'setQuality') {
+          s.quality = +e.target.value;
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, s.quality));
+        }
+        if (id === 'setSens') s.sens = +e.target.value;
+        if (id === 'setDmgNum') s.dmgNum = e.target.checked;
+        if (id === 'setHideEff') s.hideEff = e.target.checked;
+        persistSave();
+      });
+    });
+
+    // ==================== MAIN LOOP ====================
+    let lastTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (mode === 'lobby' && playerMesh) {
+        let mx = joyVec.x;
+        let mz = joyVec.y;
+        if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+        if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
+        if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
+
+        if (mx !== 0 || mz !== 0) {
+          const len = Math.hypot(mx, mz);
+          mx /= len; mz /= len;
+          const forward = new THREE.Vector3(Math.sin(camYaw), 0, Math.cos(camYaw));
+          const right = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw));
+          const move = new THREE.Vector3().addScaledVector(forward, mz).addScaledVector(right, mx).normalize();
+          playerPos.addScaledVector(move, 7.5 * dt);
+          playerPos.x = Math.max(-18, Math.min(18, playerPos.x));
+          playerPos.z = Math.max(-18, Math.min(18, playerPos.z));
+          playerMesh.position.copy(playerPos);
+          playerMesh.lookAt(playerPos.x + move.x, playerPos.y, playerPos.z + move.z);
+          playerMesh.userData.legL.rotation.x = Math.sin(now * 0.014) * 0.6;
+          playerMesh.userData.legR.rotation.x = -Math.sin(now * 0.014) * 0.6;
+        } else {
+          playerMesh.userData.legL.rotation.x = 0;
+          playerMesh.userData.legR.rotation.x = 0;
+        }
+
+        // Check nearby lobby zone
+        currentNearbyZone = null;
+        for (const z of lobbyZones) {
+          if (Math.hypot(playerPos.x - z.pos.x, playerPos.z - z.pos.z) <= z.radius) {
+            currentNearbyZone = z;
+            break;
+          }
+        }
+        const promptEl = document.getElementById('zonePrompt');
+        if (currentNearbyZone) {
+          promptEl.style.display = 'block';
+          document.getElementById('btnZoneAction').textContent = `Открыть: ${currentNearbyZone.label}`;
+        } else {
+          promptEl.style.display = 'none';
+        }
+
+        const cx = playerPos.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist;
+        const cy = Math.max(2.5, playerPos.y + Math.sin(camPitch) * camDist);
+        const cz = playerPos.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
+        camera.position.set(cx, cy, cz);
+        camera.lookAt(playerPos.x, 1.2, playerPos.z);
+      } else if (mode === 'match') {
+        updateCombat(dt);
+        const targetLook = new THREE.Vector3(0, 0, -1);
+        const cx = Math.sin(camYaw) * Math.cos(camPitch) * camDist;
+        const cy = Math.sin(camPitch) * camDist;
+        const cz = Math.cos(camYaw) * Math.cos(camPitch) * camDist;
+        camera.position.set(cx, cy, cz);
+        camera.lookAt(targetLook);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // Boot v0.1
+    buildLobby();
+    syncTopHud();
+    startBgm('lobby');
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
